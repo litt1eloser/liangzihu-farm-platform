@@ -4,6 +4,13 @@
 
 从 2026-10-04 起，每次代码、配置、依赖、数据库或文档调整均须随交付更新本文件。同一任务的连续修改合为一条，同日不同任务另起条目；历史补记注明来源。日期采用北京时间，序号只区分当天记录，不是软件版本号。
 
+## 2026-12-02 · 01 · M3-P2 GIS 3D 素材导入：公开 OBJ 模型走通上传→校验→登记→私有加载
+
+- **改动与原因**：按《GIS3D素材导入.md》把一个公开农业/地表类 3D 模型接入现有三维链路。任务书首选的三个 Sketchfab 农田模型需登录才能下载，未绕过，改用 `zzhp413/dayu-dataset` D2 纹理网格数据集（Figshare 10.6084/m9.figshare.34522161.v1，CC BY 4.0）中的 `terrain.obj`（36,185 顶点 / 66,832 三角形，6 张纹理）。新增 `tools/terrain-convert-d2.mjs`（obj2gltf→GLB，顶点显式转 Y-up，tileset 按 Cesium Z-up 模型空间写 ENU→ECEF 占位锚点）、`tools/register-terrain-sample.ts`（validatePackage 预检→私有上传→registerScene→validateScene，可撤回旧版本并登记新版本）、`tools/terrain-sample-browser-shot.ts`（真实浏览器验收脚本）；样例来源与许可登记 `tests/fixtures/terrain-samples/README.md` 增加样例 C。模型放在占位锚点 0°N/0°E（非真实位置、非梁子湖），不绑定农业对象几何。
+- **影响范围**：仅工具脚本、验收文档与样例登记；无业务逻辑、API、权限、数据库结构变更。`agri_dev` 新增场景「公开农业地形样例 D2 terrain.obj（演示，非梁子湖）」版本 1（放置错误，已撤回并写明原因）与版本 2（ready）；生产库与 3100 实例未动。
+- **验证**：整包 MD5 与 Figshare 公布值一致，8 个文件 SHA256 与官方清单一致；Khronos glTF 校验 0 错误；平台 `validatePackage`/`validateScene` 通过。luminous 3400 预览真实浏览器（Chromium+SwiftShader，farm-admin）：首载 3.3 s，资源全部经私有鉴权接口 200，无外部域名请求，pageerror/console 错误 0，缩放/旋转/俯仰/重置视角生效，1440/1024/390 三视口无横向滚动。排查中确认 Cesium 对 3D Tiles glTF 内容会先做 Y-up→Z-up 转换，自写 tileset 的 transform/box 须按 Z-up 模型空间书写（已记录）。
+- **详细记录**：[GIS3D素材导入 验收记录](docs/acceptance/m3p2/GIS3D素材导入-验收记录.md)（含下载过程、转换约定、登记人说明、截图与证据）。注意：该模型实际为停车场地表切片，只验证了链路，不是农田内容；真正的农田实景仍需大疆智图数据。仅推 origin 独立分支，未合并、未部署。
+
 ## 2026-11-24 · 02 · M3-P1 展示版：手机端三维容器修复与 luminous 浏览器验收
 
 - **改动与原因**：对 `m3-p1-3d-demo`（同门提交的 /farm-overview 2D/3D 只读切换）执行 luminous 隔离环境验收。联调发现两个展示阻塞问题并修复：① 手机端（≤760px）切 3D 后整区空白——`farm-3d-view` 根容器原为 `absolute inset:0`，移动端地图外壳高度由二维 `.map` 撑开，3D 下 `.map` 隐藏致父容器塌陷为 0；改为文档流 `height:100%` 并沿用移动端高度规则。② ≤1024px 地图工具栏按钮文字竖排——工具栏增加 `flex-wrap:wrap`、按钮 `white-space:nowrap`（二维模式同样受益）。
