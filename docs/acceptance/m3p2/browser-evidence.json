@@ -1,0 +1,48 @@
+{
+  "sceneId": "64460388-e776-42dd-9da6-15c391287474",
+  "loadMs": 3310,
+  "fps": 59.666666666666664,
+  "errors": [],
+  "warns": [
+    "[.WebGL-0x18ac01822c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x18ac01822c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x18ac01822c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+    "[.WebGL-0x18ac01822c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+  ],
+  "terrainRequests": [
+    {
+      "url": "/api/v1/terrain/scenes/64460388-e776-42dd-9da6-15c391287474",
+      "status": 200,
+      "bytes": 153536
+    },
+    {
+      "url": "/api/v1/terrain/scenes/64460388-e776-42dd-9da6-15c391287474/resources/tileset.json",
+      "status": 200,
+      "bytes": 705
+    },
+    {
+      "url": "/api/v1/terrain/scenes/64460388-e776-42dd-9da6-15c391287474/resources/terrain.glb",
+      "status": 200,
+      "bytes": 6732936
+    },
+    {
+      "url": "/api/v1/terrain/scenes/64460388-e776-42dd-9da6-15c391287474",
+      "status": 200,
+      "bytes": 153536
+    },
+    {
+      "url": "/api/v1/terrain/scenes/64460388-e776-42dd-9da6-15c391287474",
+      "status": 200,
+      "bytes": 153536
+    },
+    {
+      "url": "/api/v1/terrain/scenes/64460388-e776-42dd-9da6-15c391287474",
+      "status": 200,
+      "bytes": 153536
+    }
+  ],
+  "externalHosts": [
+    ""
+  ],
+  "totalMs": 59180
+}
