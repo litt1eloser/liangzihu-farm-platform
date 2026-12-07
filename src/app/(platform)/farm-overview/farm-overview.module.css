@@ -399,9 +399,3 @@ button.pointRowButton:hover>span:first-child{color:#17513b}
  .liveModal{width:100%;max-height:82vh;border-radius:12px 12px 0 0;padding:14px}
  .liveHeader button{min-height:44px;min-width:44px;font-size:26px}
 }
-
-/* 闸门详情收起后的小卡片（沿用 main 闸门监控能力） */
-.drawerMini{position:absolute;z-index:4;right:16px;top:78px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);background:#fff;border:1px solid #d9e4d3;border-radius:12px;box-shadow:0 10px 30px #17332635;padding:10px 14px;font-size:13px}
-.drawerMini strong{color:var(--forest);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
-.drawerMini button{border:1px solid #cfdcc8;background:#fff;color:var(--forest);border-radius:7px;padding:5px 10px;font-size:12px;font-weight:650}
-.drawerMiniDot{width:11px;height:11px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #d7e3d1;flex:none}
