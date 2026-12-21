@@ -1,0 +1,20 @@
+.markers{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.markers button{background:#046678!important;border:2px solid white!important;position:absolute;pointer-events:auto;top:0;left:0;box-shadow:0 2px 7px #09271d88!important;color:white!important;padding:3px!important;width:27px!important;height:27px!important;border-radius:50% 50% 50% 4px!important;cursor:pointer;line-height:1}
+.markers button[data-kind=水闸]{background:#ba5728!important}
+.markers button[data-kind=泵站]{background:#64469b!important}
+.markers button[data-kind=蓄水池]{background:#3259ae!important}
+.markers button[data-verified=true]{border-color:#59fc71!important}
+.markers button[aria-pressed=true],.markers button:hover{z-index:2;outline:3px solid #ffe36c}
+.box{position:absolute;z-index:7;right:16px;top:80px;width:240px;padding:15px;border-radius:13px;background:#fffffff7;box-shadow:0 4px 20px #0b281f33;font-size:14px;color:#14372c}
+.box div,.box button{display:flex;align-items:center;justify-content:space-between}
+.box button{width:100%!important;background:none!important;color:#154535!important;padding:8px 3px!important;cursor:pointer;font-size:13px;border:none!important}
+.box div button{padding:0!important;width:auto!important;font-size:20px}
+.box button[aria-pressed=true],.box button:hover{background:#dfeeda!important}
+.box small{color:#557268;font-size:11px}
+.box section{max-height:26vh;overflow:auto}
+.box p{background:#eef6e9;padding:9px;margin:0 0 8px;font-size:12px;line-height:1.65}
+.box select{width:100%;margin:10px 0;font-size:13px;padding:6px}
+@media(max-width:900px){.box{top:auto;bottom:65px;width:208px;right:8px;padding:9px}.box section{max-height:15vh}}
+
+.markers[data-detail=true] button span{position:absolute;top:2px;left:29px;white-space:nowrap;line-height:1;font-weight:650;font-size:11px;padding:5px 7px;background:#833c1ded;color:white;border-radius:5px;box-shadow:0 2px 5px #27140740;pointer-events:none}
+.markers[data-detail=true] button[data-verified=true] span{background:#0c5039}

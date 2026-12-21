@@ -399,3 +399,27 @@ button.pointRowButton:hover>span:first-child{color:#17513b}
  .liveModal{width:100%;max-height:82vh;border-radius:12px 12px 0 0;padding:14px}
  .liveHeader button{min-height:44px;min-width:44px;font-size:26px}
 }
+
+.dual{display:flex;position:absolute;inset:0}
+.dual>div{min-width:0;min-height:0;flex:1}
+.dual[data-compare=true]{gap:3px;background:#fff}
+.flat{position:relative;overflow:hidden}
+.flat .map{height:100%;width:100%;min-height:0;max-height:none}
+.credits{position:absolute;bottom:12px;left:12px;background:#fffffff2;color:#254539;padding:7px 10px;border-radius:7px;font-size:11px}
+.page .mapToolbar button[aria-pressed=true]{background:#184f41;color:white}
+@media(max-width:760px){.dual{flex-direction:column}.page .mapToolbar{gap:5px}.page .mapToolbar button{padding:7px!important;font-size:11px}}
+
+@media(min-width:1101px){
+ .dual[data-compare=true][data-detail=true]{right:352px}
+ .dual[data-compare=true]~.drawer{width:320px}
+}
+@media(min-width:761px) and (max-width:1100px){
+ .dual[data-compare=true][data-detail=true]{right:258px;flex-direction:column}
+ .dual[data-compare=true]~.drawer{width:238px;right:10px}
+}
+.workspace[data-water=true]>.directory{display:none}
+.waterKey{position:absolute;right:14px;bottom:35px;z-index:4;background:#102f31ed;color:white;border-radius:9px;font-size:12px;padding:11px 15px;pointer-events:none}
+.waterKey b{color:#ff614b}.waterKey i,.waterKey em,.waterKey u{display:inline-block;width:19px;height:4px;border-radius:2px;vertical-align:middle;background:#ff4935}
+.waterKey em{background:#ffe16d}.waterKey u{background:#32b8bc;height:10px;width:12px}
+@media(max-width:1050px){.waterKey{bottom:112px;font-size:11px;padding:8px}}
+@media(max-width:760px){.workspace[data-water=true]{display:flex;flex-direction:column-reverse;height:auto}.workspace[data-water=true] .mapShell{height:65dvh;min-height:440px}.waterKey{bottom:92px}}
