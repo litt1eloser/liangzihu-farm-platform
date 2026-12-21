@@ -6,3 +6,7 @@
 .notice{position:absolute;z-index:2;left:16px;bottom:14px;max-width:min(580px,calc(100% - 32px));background:rgba(255,255,255,.94);border-radius:8px;padding:9px 12px;font-size:12px;line-height:1.45;color:#3a5541;pointer-events:none}
 .notice small{font-size:11px;color:#6b7c70}
 @media(max-width:760px){.root{height:calc(100dvh - 250px);min-height:500px}.actions{right:12px;bottom:auto;top:64px;gap:5px}.actions button{padding:8px!important;font-size:11px}.notice{left:12px;bottom:8px;right:12px;font-size:11px}}
+.notice a{pointer-events:auto;color:#235747;text-decoration:none;font-size:11px}
+.canvas :global(.cesium-viewer),.canvas :global(.cesium-viewer-cesiumWidgetContainer){width:100%;height:100%}
+.actions{left:16px;right:auto;bottom:54px;z-index:3}
+@media(max-width:760px){.root .actions{top:auto;bottom:45px;left:10px}.actions button{padding:6px!important}}

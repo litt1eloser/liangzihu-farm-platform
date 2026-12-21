@@ -1,6 +1,6 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import test from 'node:test';import assert from 'node:assert/strict';import {mkdir,mkdtemp,readFile,readdir,rm,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {runVerification} from '../../tools/verification';import {PROJECT_ROOT} from '../support/artifacts';
-test('S1同一副本并发拒绝且实时报告为完整running状态',async()=>{const dir=await mkdtemp(join(tmpdir(),'check-race-')),root=join(PROJECT_ROOT,'.local/验证记录'),before=new Set(await readdir(root)),lockPath=join(dir,'lock');let live=false;
+test('S1同一副本并发拒绝且实时报告为完整running状态',async()=>{const dir=await mkdtemp(join(tmpdir(),'check-race-')),root=join(PROJECT_ROOT,'.local/验证记录');await mkdir(root,{recursive:true,mode:0o700});const before=new Set(await readdir(root)),lockPath=join(dir,'lock');let live=false;
  const first=runVerification({profile:'runner-test',historyDirs:[],lockPath,progressMs:10,steps:[{id:'slow-live',title:'live',command:process.execPath,args:['-e','setTimeout(()=>{},800)']}]});
  for(let i=0;i<100&&!live;i++){for(const name of await readdir(root))if(!before.has(name)){try{const report=JSON.parse(await readFile(join(root,name,'运行记录.json'),'utf8'));live=report.steps.some((s:any)=>s.id==='slow-live'&&s.status==='running');}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}}await new Promise(r=>setTimeout(r,10));}
  const second=await runVerification({profile:'runner-test',historyDirs:[],lockPath,steps:[{id:'never',title:'never',command:process.execPath,args:['-e','process.exit(7)']}]});const done=await first;

@@ -1,5 +1,7 @@
+import {readWaterPlan} from './water-plan';
 import type { PoolClient } from 'pg';
 import type { Actor } from '../../platform/types';
+import { hardwareRows } from './hardware';
 import { listMap } from './service';
 import { listRegions } from './regions';
 import { assertBinding } from '../machinery/orders';
@@ -51,7 +53,7 @@ export async function farmOverview(c: PoolClient, actor: Actor) {
     h.last_success_at,rd.last_reading_at
     FROM devices d
     JOIN LATERAL(SELECT manufacturer,controller_model,firmware,installation_ref FROM gate_deployments WHERE device_id=d.id ORDER BY version DESC LIMIT 1) g ON true
-    LEFT JOIN LATERAL(SELECT * FROM device_positions WHERE device_id=d.id ORDER BY version DESC LIMIT 1) p ON true
+    LEFT JOIN LATERAL(SELECT * FROM device_positions WHERE device_id=d.id AND object_id=d.object_id ORDER BY version DESC LIMIT 1) p ON true
     LEFT JOIN LATERAL(SELECT ob.value,pc.sampled_at FROM points pt JOIN point_current pc ON pc.point_id=pt.id JOIN observations ob ON ob.id=pc.observation_id WHERE pt.device_id=d.id AND pt.metric='opening' LIMIT 1) cur ON true
     LEFT JOIN LATERAL(SELECT max(o.received_at) AS last_reading_at FROM observations o WHERE o.external_device_id=d.external_id) rd ON true
     LEFT JOIN source_health h ON h.source_id=d.source_id
@@ -68,5 +70,7 @@ export async function farmOverview(c: PoolClient, actor: Actor) {
     lastSuccessAt: row.last_success_at ?? null,
     lastReadingAt: row.last_reading_at ?? null,
   }));
-  return { items:detailedItems, regions: regions.items, summaries, mobileDevices, gateDevices, limits: ['业务概要仅是已有记录数量', '机具与终端来自有效农机绑定；历史轨迹不代表实时定位', '闸门点位以登记资料为准，未核实位置不代表现场实际坐标', '控制申请仅登记留痕，平台未下发任何命令'] };
+  const hardware=hardwareRows(map.devices,new Set(ids),new Set(gateDevices.map(g=>g.deviceId)));
+  const tongtiehai=await readWaterPlan(actor.role,items);
+  return { items:detailedItems, hardware, tongtiehai, regions: regions.items, summaries, mobileDevices, gateDevices, limits: ['业务概要仅是已有记录数量', '机具与终端来自有效农机绑定；历史轨迹不代表实时定位', '闸门点位以登记资料为准，未核实位置不代表现场实际坐标', '控制申请仅登记留痕，平台未下发任何命令'] };
 }

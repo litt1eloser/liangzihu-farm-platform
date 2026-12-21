@@ -2,12 +2,22 @@
 
 import {useEffect,useRef,useState} from 'react';
 import {tiandituWmtsUrls,validBrowserKey} from '@/modules/map-prototype/tianditu';
+import {Markers,type Pins} from './hardware';
+import {terrain,imagery,relief,imageBounds} from '@/modules/map/relief';
+import {canalWidth,type LocalPhoto} from '@/modules/map/field-detail';
+import {spots,type Spot} from './field-inspector';
+import Polygon from 'ol/geom/Polygon.js';
+import {WaterOverlay,type Water} from './water-plan';
 import styles from './farm-3d-view.module.css';
 
 type Geometry={type:string;coordinates:unknown};
 export type SpatialItem={id:string;name:string;kind:string;geometry:Geometry|null};
-type CadItem={id?:string;geometry:Geometry|null;properties:{category:string}};
+type CadItem={id?:string;geometry:Geometry|null;properties:{category:string;layer_name:string;measure_value:number}};
 type Props={
+ water:Water|null;
+ spot:Spot|null;photo:LocalPhoto|null;
+ pins:Pins|null;linked:{center:[number,number];zoom:number}|null;
+ cadSelectedId:string|null;onCad:(id:string)=>void;
  items:SpatialItem[];cadFeatures:CadItem[];selectedId:string|null;regionObjectIds:string[];focusVersion:number;
  visibility:Record<string,boolean>;cadVisibility:Record<string,boolean>;
  basemap:'vector'|'satellite';annotationsVisible:boolean;
@@ -49,12 +59,21 @@ function extentOf(geometry:Geometry|null):[number,number,number,number]|null{
  if(!all.length)return null;
  return [Math.min(...all.map(x=>x[0])),Math.min(...all.map(x=>x[1])),Math.max(...all.map(x=>x[0])),Math.max(...all.map(x=>x[1]))];
 }
+function look(viewer:import('cesium').Viewer,center:[number,number],zoom:number,angle:number){
+ const C=window.Cesium!;
+ const metres=156543.034*Math.cos(C.Math.toRadians(center[1]))/2**zoom;
+ const distance=Math.min(16000000,Math.max(160,metres*Math.max(viewer.canvas.clientWidth,viewer.canvas.clientHeight)*.91));
+ viewer.camera.lookAt(C.Cartesian3.fromDegrees(...center,17),new C.HeadingPitchRange(0,C.Math.toRadians(-angle),distance));
+ viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);
+ viewer.scene.requestRender();
+}
 export default function Farm3DView(props:Props){
  const host=useRef<HTMLDivElement>(null),viewerRef=useRef<any>(null),engineRef=useRef<typeof import('cesium')|null>(null);
  const [phase,setPhase]=useState<'loading'|'ready'|'failed'>('loading');
  const [note,setNote]=useState('三维地图准备中…');
  const [resetCounter,setResetCounter]=useState(0);
- const first=useRef(true);
+ const [factor,setFactor]=useState(4),[angle,setAngle]=useState(47);
+ const [available,setAvailable]=useState(false);
  const current=useRef(props);current.current=props;
 
  useEffect(()=>{
@@ -63,31 +82,38 @@ export default function Farm3DView(props:Props){
    const C=await runtime();
    if(disposed||!host.current)return;
    engineRef.current=C;C.Ion.defaultAccessToken='';
+   const grid=await fetch('/liangzihu/height.json').then(r=>r.json()).then(z=>terrain(C,z)).catch(()=>null);
+   if(disposed||!host.current)return;
    const viewer=new C.Viewer(host.current,{
     baseLayer:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,
     animation:false,timeline:false,fullscreenButton:false,selectionIndicator:false,infoBox:false,
-    navigationHelpButton:false,skyBox:false,skyAtmosphere:false,terrainProvider:new C.EllipsoidTerrainProvider(),
+    navigationHelpButton:false,skyBox:false,skyAtmosphere:false,terrainProvider:grid??new C.EllipsoidTerrainProvider(),
     requestRenderMode:true,maximumRenderTimeChange:Infinity,contextOptions:{webgl:{alpha:false}}
    });
    if(disposed){viewer.destroy();return;}
    viewerRef.current=viewer;
-   viewer.resolutionScale=Math.min(1,1/(window.devicePixelRatio||1));
+   viewer.resolutionScale=Math.min(2,Math.max(1.25,window.devicePixelRatio||1));
+   viewer.scene.postProcessStages.fxaa.enabled=true;
+   viewer.scene.globe.maximumScreenSpaceError=1.35;
+   viewer.scene.screenSpaceCameraController.minimumZoomDistance=65;
+   setAvailable(!!grid);
    viewer.scene.globe.baseColor=C.Color.fromCssColorString('#dbe5da');
    viewer.scene.backgroundColor=C.Color.fromCssColorString('#dce7dd');
    viewer.scene.globe.depthTestAgainstTerrain=false;
    const initial=current.current;
-   const altitude=Math.max(400,Math.min(2000000,1300000/Math.pow(2,initial.zoom-6)));
-   viewer.camera.setView({destination:C.Cartesian3.fromDegrees(initial.center[0],initial.center[1],altitude),
-    orientation:{heading:0,pitch:C.Math.toRadians(-62),roll:0}});
+   look(viewer,initial.center,initial.zoom,47);
    viewer.screenSpaceEventHandler.setInputAction((event:{position:import('cesium').Cartesian2})=>{
-    const picked=viewer.scene.pick(event.position);
+    if(current.current.water)return;
+    const hits=current.current.spot?viewer.scene.drillPick(event.position,6):[];
+    const picked=hits.find(hit=>hit.id?.id?.startsWith('cad-reference:')&&hit.id.name==='canal')??hits[0]??viewer.scene.pick(event.position);
     const id=picked?.id?.id as string|undefined;
+    if(id?.startsWith('cad-reference:'))current.current.onCad(id.slice(14).replace(/:(line|surface|band|label):[0-9]+$/,''));
     if(id?.startsWith('farm-object:'))current.current.onSelect(id.slice('farm-object:'.length).split(':')[0]);
    },C.ScreenSpaceEventType.LEFT_CLICK);
    viewer.scene.renderError.addEventListener(()=>{
     if(!disposed){setPhase('failed');setNote('当前设备无法绘制三维，请切回二维地图。');}
    });
-   setPhase('ready');setNote('当前为参考椭球，尚无梁子湖实测三维地形。');
+   setPhase('ready');setNote(grid?'':'地形文件未能载入 · 当前为参考椭球');
    viewer.scene.requestRender();
   })().catch(()=>{if(!disposed){setPhase('failed');setNote('三维加载失败，请使用二维地图。');}});
   return()=>{disposed=true;const viewer=viewerRef.current;viewerRef.current=null;engineRef.current=null;if(viewer&&!viewer.isDestroyed())viewer.destroy();};
@@ -97,16 +123,53 @@ export default function Farm3DView(props:Props){
  useEffect(()=>{
   const C=engineRef.current,viewer=viewerRef.current;if(!C||!viewer||phase!=='ready')return;
   viewer.entities.removeAll();
-  const draw=(id:string,name:string,geometry:Geometry|null,kind:string,selected:boolean,cad=false)=>{
-   const p=paths(geometry),color=selected?C.Color.YELLOW:cad?C.Color.fromCssColorString('#62b66a'):kind==='pond'?C.Color.fromCssColorString('#2c86cf'):kind==='channel'?C.Color.fromCssColorString('#428bc6'):C.Color.fromCssColorString('#83b54a');
-   const lineColor=selected?C.Color.YELLOW:color;
+  if(props.water){viewer.scene.requestRender();return;}
+  const detail=!!props.spot;
+  const labels=new Set<string>();
+  const ponds=new Map<string,number>();
+  const shapeKey=(geometry:Geometry|null)=>extentOf(geometry)?.map(n=>n.toFixed(8)).join(',');
+  for(const item of props.items){
+   if(item.kind!=='pond')continue;
+   const key=shapeKey(item.geometry);if(key)ponds.set(key,(ponds.get(key)??0)+1);
+  }
+  const label=(id:string,xy:number[],text:string,background:string,limit:number)=>{
+   const key=xy.map(v=>v.toFixed(6)).join('/');
+   if(labels.has(key))return;
+   labels.add(key);
+   viewer.entities.add({id:id+':label:0',position:C.Cartesian3.fromDegrees(xy[0],xy[1]),label:{
+    text,font:'bold 14px sans-serif',showBackground:true,backgroundColor:C.Color.fromCssColorString(background),
+    backgroundPadding:new C.Cartesian2(7,4),fillColor:C.Color.WHITE,disableDepthTestDistance:Infinity,
+    heightReference:C.HeightReference.CLAMP_TO_GROUND,distanceDisplayCondition:new C.DistanceDisplayCondition(0,limit)
+   }});
+  }
+  const draw=(id:string,name:string,geometry:Geometry|null,kind:string,selected:boolean,cad=false,meta?:CadItem['properties'])=>{
+   const p=paths(geometry),color=selected?C.Color.YELLOW:cad?C.Color.fromCssColorString(kind==='canal'?'#4cc7f1':kind==='road'?'#f1bf6c':'#d9efad'):kind==='pond'?C.Color.fromCssColorString('#2c86cf'):kind==='channel'?C.Color.fromCssColorString('#428bc6'):C.Color.fromCssColorString('#e1ef92');
+   const canal=detail&&kind==='canal',pond=detail&&kind==='pond',field=detail&&kind==='field';
+   const width=canal&&meta?canalWidth(meta.layer_name):null;
+   const lineColor=selected?C.Color.YELLOW:canal?C.Color.fromCssColorString('#5deaff'):pond?C.Color.fromCssColorString('#c0fffb'):field?C.Color.fromCssColorString('#ffe3a0'):!cad&&kind==='field'?C.Color.fromCssColorString('#ffffdd'):color;
    for(let i=0;i<p.length;i++){
     const path=p[i];if(!validPath(path))continue;
     const coords=C.Cartesian3.fromDegreesArray(path.flatMap(x=>[x[0],x[1]]));
     if(path.length>=3&&(geometry?.type==='Polygon'||geometry?.type==='MultiPolygon')&&i===0){
-     viewer.entities.add({id:id+':surface:'+i,name,polygon:{hierarchy:coords,material:color.withAlpha(selected ? 0.36 : cad ? 0.12 : 0.19),height:0}});
+     viewer.entities.add({id:id+':surface:'+i,name,polygon:{hierarchy:coords,material:selected?color.withAlpha(.36):pond?C.Color.fromCssColorString('#007e99af'):field?C.Color.fromCssColorString('#95bd463d'):color.withAlpha(cad ? .04 : .17)}});
     }
-    if(path.length>=2)viewer.entities.add({id:id+':line:'+i,name,polyline:{positions:coords,width:selected?4:cad?2:2.5,material:lineColor,clampToGround:true}});
+    if(i===0&&(pond||field)&&geometry?.type==='Polygon'){
+     const [x,y,span]=new Polygon(geometry.coordinates as number[][][]).getInteriorPoint().getCoordinates();
+     const pondText=(ponds.get(shapeKey(geometry)??'')??0)>1?'塘口 · 重叠待核':name.replace('ABCDEFD区','A 区').replace('新屋湾毛家湾','新屋湾').replace('塘口','塘 ');
+     if(pond||span>.00055)label(id,[x,y],pond?pondText:/农田\d+$/.test(name)?'田 '+name.split('农田').pop():name,pond?'#005769ed':'#233923cb',pond?1100:630);
+    }
+    if(canal&&width&&geometry?.type==='LineString'&&coords.length>=2){
+     viewer.entities.add({id:id+':band:'+i,name:'canal',corridor:{positions:coords,width,cornerType:C.CornerType.BEVELED,
+      material:C.Color.fromCssColorString(selected?'#fff464':'#009cca'),zIndex:3}});
+     if(meta&&width>=3&&meta.measure_value>170&&props.spot?.index===1){
+      const a=path[Math.floor((path.length-1)/2)],b=path[Math.ceil((path.length-1)/2)];
+      label(id,[(a[0]+b[0])/2,(a[1]+b[1])/2],(meta.layer_name.includes('环行')?'环沟 ':'生态渠 ')+width+' m','#043e59ed',800);
+     }
+    }
+    const outlined=field||pond||canal;
+    const material=canal&&!width?new C.PolylineDashMaterialProperty({color:lineColor,dashLength:12}):
+     outlined?new C.PolylineOutlineMaterialProperty({color:lineColor,outlineColor:C.Color.fromCssColorString(field?'#634a27':'#003d59'),outlineWidth:1.25}):lineColor;
+    if(path.length>=2)viewer.entities.add({id:id+':line:'+i,name,polyline:{positions:coords,width:selected?5:canal?width?3.4:2.5:pond?4.4:field?3.4:cad?1.15:2.25,material,clampToGround:true,zIndex:canal?6:pond?2:1}});
     if(path.length===1&&!cad)viewer.entities.add({id:id+':point:'+i,name,position:coords[0],point:{pixelSize:selected?13:9,color,outlineColor:C.Color.WHITE,outlineWidth:1,heightReference:C.HeightReference.CLAMP_TO_GROUND}});
    }
   };
@@ -118,15 +181,31 @@ export default function Farm3DView(props:Props){
   for(const feature of props.cadFeatures){
    const cat=feature.properties.category;
    if(props.cadVisibility[cat]===false)continue;
-   draw('cad-reference:'+String(feature.id??''),'竣工图参考',feature.geometry,'cad',false,true);
+   draw('cad-reference:'+String(feature.id??''),cat,feature.geometry,cat,props.cadSelectedId===feature.id,true,feature.properties);
   }
   viewer.scene.requestRender();
- },[phase,props.items,props.cadFeatures,props.selectedId,props.visibility,props.cadVisibility]);
+ },[phase,props.items,props.cadFeatures,props.selectedId,props.visibility,props.cadVisibility,props.cadSelectedId,props.spot,!!props.water]);
 
  useEffect(()=>{
   const C=engineRef.current,viewer=viewerRef.current;if(!C||!viewer||phase!=='ready')return;
   viewer.imageryLayers.removeAll(true);
-  if(!validBrowserKey(process.env.NEXT_PUBLIC_TIANDITU_KEY??'')){setNote('缺少有效天地图 Key，已显示参考椭球和农业对象。');return;}
+  let finished=false;
+  const addPhoto=async()=>{
+   if(!props.photo)return;
+   const photo=await C.SingleTileImageryProvider.fromUrl(props.photo.url,{rectangle:C.Rectangle.fromDegrees(...props.photo.extent)});
+   if(!finished){viewer.imageryLayers.addImageryProvider(photo);viewer.scene.requestRender();}
+  };
+  if(!validBrowserKey(process.env.NEXT_PUBLIC_TIANDITU_KEY??'')){
+   let disposed=false;
+   const rect=C.Rectangle.fromDegrees(...imageBounds);
+   // Cesium stretches its lowest imagery layer across the globe. Keep the sample bounded.
+   const blank=document.createElement('canvas');blank.width=blank.height=2;
+   const ctx=blank.getContext('2d')!;ctx.fillStyle='#dce5dc';ctx.fillRect(0,0,2,2);
+   void Promise.all([C.SingleTileImageryProvider.fromUrl(blank.toDataURL()),C.SingleTileImageryProvider.fromUrl(props.basemap==='satellite'?imagery:relief,{rectangle:rect})]).then(([base,provider])=>{
+    if(!disposed){viewer.imageryLayers.addImageryProvider(base);viewer.imageryLayers.addImageryProvider(provider);viewer.scene.requestRender();return addPhoto();}
+   }).catch(()=>{if(!disposed)setNote('底图无法读取，请检查本地资源');});
+   return ()=>{disposed=true;finished=true;};
+  }
   const key=process.env.NEXT_PUBLIC_TIANDITU_KEY!;
   const add=(layer:'img'|'vec'|'cia'|'cva')=>{
    const provider=new C.UrlTemplateImageryProvider({
@@ -138,41 +217,64 @@ export default function Farm3DView(props:Props){
   add(props.basemap==='satellite'?'img':'vec');
   if(props.annotationsVisible)add(props.basemap==='satellite'?'cia':'cva');
   viewer.scene.requestRender();
- },[phase,props.basemap,props.annotationsVisible]);
+  void addPhoto().catch(()=>{if(!finished)setNote('正射图读取失败');});
+  return ()=>{finished=true;};
+ },[phase,props.basemap,props.annotationsVisible,props.photo]);
 
  // Selection changes in the existing directory should focus the same 3D object, without opening a second details system.
  useEffect(()=>{
   const C=engineRef.current,viewer=viewerRef.current;if(!C||!viewer||phase!=='ready')return;
   const focused=props.selectedId?props.items.filter(i=>i.id===props.selectedId):props.items.filter(i=>props.regionObjectIds.includes(i.id));
-  if(!focused.length)return;
+  if(!focused.length||props.linked)return;
   const bounds=focused.map(i=>extentOf(i.geometry)).filter((e):e is [number,number,number,number]=>e!==null);
   if(!bounds.length){setNote('该对象或片区尚无有效地图位置，业务详情仍可查看。');return;}
   const west=Math.min(...bounds.map(e=>e[0])),south=Math.min(...bounds.map(e=>e[1])),east=Math.max(...bounds.map(e=>e[2])),north=Math.max(...bounds.map(e=>e[3]));
   const sphere=C.BoundingSphere.fromPoints([C.Cartesian3.fromDegrees(west,south,0),C.Cartesian3.fromDegrees(east,north,0)]);
   viewer.camera.flyToBoundingSphere(sphere,{duration:.7,offset:new C.HeadingPitchRange(0,C.Math.toRadians(-58),Math.max(sphere.radius*3.5,350))});
- },[phase,props.selectedId,props.focusVersion,props.items,props.regionObjectIds]);
+ },[phase,props.selectedId,props.focusVersion,props.items,props.regionObjectIds.join(',')]);
+
 
  useEffect(()=>{
-  const C=engineRef.current,viewer=viewerRef.current;if(!C||!viewer||phase!=='ready'||first.current)return;
-  if(resetCounter>0)viewer.camera.flyTo({destination:C.Cartesian3.fromDegrees(current.current.center[0],current.current.center[1],3000),
-   orientation:{heading:0,pitch:C.Math.toRadians(-62),roll:0},duration:.7});
- },[resetCounter,phase]);
- useEffect(()=>{first.current=false;},[]);
- useEffect(()=>{const C=engineRef.current,viewer=viewerRef.current;if(!C||!viewer||phase!=='ready'||props.homeVersion===0)return;
+  const v=viewerRef.current;if(!v||phase!=='ready')return;
+  v.scene.verticalExaggeration=available?factor:1;
+  v.scene.verticalExaggerationRelativeHeight=16;
+  v.scene.requestRender();
+ },[phase,available,factor]);
+ useEffect(()=>{
+  const v=viewerRef.current;if(!v||phase!=='ready')return;
+  const ref=props.linked??current.current;
+  if(!props.linked&&resetCounter===0&&current.current.selectedId&&angle===47)return;
+  const spot=props.spot&&spots[props.spot.index];
+  if(props.water&&!props.linked)look(v,props.water.state.focus.center,props.water.state.focus.zoom,angle);
+  else if(spot&&!props.linked)look(v,[...spot.center],spot.zoom,angle);
+  else look(v,ref.center,ref.zoom,angle);
+ },[phase,props.linked,angle,resetCounter,props.spot,props.water?.state.focus]);
+ useEffect(()=>{setFactor(props.spot||props.water?1:4);},[!!props.spot,!!props.water]);
+ const pin=props.pins?.active;
+ useEffect(()=>{
+  if(phase==='ready'&&pin?.xy&&!props.linked)look(viewerRef.current,pin.xy,props.spot?18:17,angle);
+ },[phase,pin?.id]);
+ useEffect(()=>{
+  const C=engineRef.current,viewer=viewerRef.current;if(!C||!viewer||phase!=='ready'||props.homeVersion===0||props.linked)return;
   const bounds=props.items.map(i=>extentOf(i.geometry)).filter((e):e is [number,number,number,number]=>e!==null);
   if(!bounds.length)return;
   const west=Math.min(...bounds.map(e=>e[0])),south=Math.min(...bounds.map(e=>e[1])),east=Math.max(...bounds.map(e=>e[2])),north=Math.max(...bounds.map(e=>e[3]));
-  viewer.camera.flyTo({destination:C.Rectangle.fromDegrees(west,south,east,north),orientation:{heading:0,pitch:C.Math.toRadians(-65),roll:0},duration:.7});
- },[phase,props.homeVersion]);
+  const sphere=C.BoundingSphere.fromPoints([C.Cartesian3.fromDegrees(west,south,16),C.Cartesian3.fromDegrees(east,north,16)]);
+  viewer.camera.flyToBoundingSphere(sphere,{duration:.6,offset:new C.HeadingPitchRange(0,C.Math.toRadians(-angle),Math.max(250,sphere.radius*2.35))});
+ },[props.homeVersion]);
  return <div className={styles.root} aria-label="三维农业地图" role="application">
   <div ref={host} className={styles.canvas}/>
+  {phase==='ready'&&props.water&&<WaterOverlay water={props.water} viewer={viewerRef.current}/>}
+  {phase==='ready'&&props.pins&&<Markers viewer={viewerRef.current} pins={props.pins}/>}
   <div className={styles.actions}>
+   {available&&<button type="button" title="地表起伏显示倍率" onClick={()=>setFactor(factor===1?4:factor===4?8:1)}>起伏 ×{factor}</button>}
+   <button type="button" onClick={()=>setAngle(angle===47?32:angle===32?70:47)}>俯角 {angle}°</button>
    <button type="button" onClick={()=>setResetCounter(n=>n+1)} disabled={phase!=='ready'}>复位视角</button>
-   <button type="button" onClick={props.onFallback}>返回 2D</button>
+   {phase==='failed'&&<button type="button" onClick={props.onFallback}>返回 2D</button>}
   </div>
   <div className={styles.notice} role="status">
    {phase==='loading'?'正在加载 Cesium 三维引擎…':note}
-   {phase==='ready'&&<small> · 卫星影像位于参考椭球表面，不代表实测地面起伏</small>}
+   {phase==='ready'&&available&&<a href="/liangzihu/LICENSE.txt" target="_blank">{props.spot?'图纸叠加 · ':''}三维 · Copernicus GLO-30 · 约 30 m{props.spot&&props.basemap==='satellite'&&!props.photo&&!validBrowserKey(process.env.NEXT_PUBLIC_TIANDITU_KEY??'')?' · 影像 10 m':''} {props.linked?' · 左图联动':''} ↗</a>}
   </div>
  </div>;
 }

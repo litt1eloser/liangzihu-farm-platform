@@ -6,6 +6,8 @@ const projectRoot = dirname(fileURLToPath(import.meta.url));
 const config: NextConfig = {
   turbopack: { root: projectRoot },
   outputFileTracingRoot: projectRoot,
+  // The private drawing is mounted at runtime, never copied into a server bundle.
+  outputFileTracingExcludes: { '/api/v1/farm-overview': ['./.local/tongtiehai.geojson'] },
   poweredByHeader: false,
   // This workspace reproduced numbered duplicate files in the persistent build cache.
   experimental: { turbopackFileSystemCacheForBuild: false, turbopackFileSystemCacheForDev: false },

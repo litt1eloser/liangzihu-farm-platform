@@ -1,5 +1,6 @@
 'use client';
 
+import {canalWidth} from '@/modules/map/field-detail';
 import styles from './farm-overview.module.css';
 
 export type CadCategory = 'land' | 'road' | 'canal';
@@ -73,6 +74,7 @@ export default function CadReferenceCard({
             <dt>原始图层</dt>
             <dd>{p.layer_name}</dd>
           </div>
+          {p.category==='canal'&&<div><dt>图纸标宽</dt><dd>{canalWidth(p.layer_name)?canalWidth(p.layer_name)+' 米 · 待实测':'未注明'}</dd></div>}
           <div>
             <dt>Handle</dt>
             <dd>{p.handle}</dd>
